@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+  <head>
+    <%- include('../partials/head') %>
+  </head>
+  <body>
+    <div class="auth-wrap">
+      <h2>로그인</h2>
+      <% if (error) { %><div class="alert error"><%= error %></div><% } %>
+      <form method="post" action="/auth/login" class="auth-form">
+        <label>이메일</label>
+        <input name="email" type="email" required />
+        <label>비밀번호</label>
+        <input name="password" type="password" required />
+        <button class="btn primary" type="submit">로그인</button>
+      </form>
+      <div class="alt-link"><a href="/auth/register">회원가입</a></div>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+  <head>
+    <%- include('../partials/head') %>
+  </head>
+  <body>
+    <div class="auth-wrap">
+      <h2>회원가입</h2>
+      <% if (error) { %><div class="alert error"><%= error %></div><% } %>
+      <% if (ok) { %><div class="alert ok"><%= ok %></div><% } %>
+      <form method="post" action="/auth/register" class="auth-form">
+        <label>이메일</label>
+        <input name="email" type="email" required />
+        <label>비밀번호</label>
+        <input name="password" type="password" required />
+        <button class="btn primary" type="submit">가입</button>
+      </form>
+      <div class="hint">가입 후 수파베이스 이메일 인증을 완료해야 합니다.</div>
+      <div class="alt-link"><a href="/auth/login">로그인으로</a></div>
+    </div>
+  </body>
+</html>

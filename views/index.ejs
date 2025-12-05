@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <%- include('partials/head') %>
+  </head>
+  <body>
+    <%- include('partials/header') %> <%- include('partials/modals') %>
+
+    <main class="container">
+      <div style="display: flex; justify-content: flex-end; margin: 12px 0 4px">
+        <a
+          class="btn"
+          href="https://www.notion.so/Bithumb-Auto-Trader-296bf10f329380909241c53df2f4cd33"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="사용방법 보기 (새 탭에서 열림)"
+          >사용방법 보기</a
+        >
+      </div>
+
+      <!-- =================== 상단: 실행 제어 & API 키 =================== -->
+      <section class="card row">
+        <div class="row-left">
+          <h3>거래 제어</h3>
+          <div class="controls">
+            <button id="btnStart" class="btn success">Start</button>
+            <button id="btnStop" class="btn danger">Stop</button>
+            <span id="runStatus" class="pill">상태 확인중…</span>
+          </div>
+        </div>
+
+        <div class="row-right">
+          <h3>API 키 관리</h3>
+          <div class="api-keys">
+            <div>
+              <label>API Key</label>
+              <input
+                id="apiKey"
+                type="password"
+                placeholder="저장된 키가 없으면 입력"
+              />
+            </div>
+            <div>
+              <label>Secret Key</label>
+              <input
+                id="apiSecret"
+                type="password"
+                placeholder="저장된 키가 없으면 입력"
+              />
+            </div>
+            <button id="btnSaveKeys" class="btn primary">저장</button>
+            <div class="hint">저장 완료 후에는 **** 로 마스킹됩니다.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================== 라이브 로그 =================== -->
+      <section class="card">
+        <h3>라이브 로그</h3>
+        <pre id="liveLogs" class="logs"></pre>
+      </section>
+
+      <!-- =================== 요약/보유/거래내역 =================== -->
+      <section class="grid">
+        <div class="card scroll">
+          <h3>자산 현황</h3>
+          <div id="summaryBox">
+            <div>총 수익율: <span id="sumRoi">-</span></div>
+            <div>총 평가손익: <span id="sumPnl">-</span></div>
+            <div>총매수 금액: <span id="sumBuy">-</span></div>
+            <div>주문 가능원화: <span id="sumAvail">-</span></div>
+            <div>주문 매수금액: <span id="sumEval">-</span></div>
+            <div>주문 합계금액: <span id="sumOrderTotal">-</span></div>
+          </div>
+        </div>
+
+        <div class="card scroll">
+          <h3>현재 보유 코인</h3>
+          <table class="table" id="holdingsTbl">
+            <thead>
+              <tr>
+                <th>코인</th>
+                <th>보유량</th>
+                <th>사용중</th>
+                <th>가용</th>
+                <th>현재가</th>
+                <th>평가금액</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card scroll">
+        <h3>거래내역 (10개씩)</h3>
+        <div class="row">
+          <label>종목</label>
+          <select id="histSymbol">
+            <option>BTC_KRW</option>
+            <option>ETH_KRW</option>
+            <option>XRP_KRW</option>
+            <option>SOL_KRW</option>
+            <option>USDT_KRW</option>
+            <option>ADA_KRW</option>
+            <option>DOGE_KRW</option>
+            <option>TRX_KRW</option>
+            <option>BCH_KRW</option>
+            <option>DOT_KRW</option>
+          </select>
+        </div>
+        <table class="table" id="historyTbl">
+          <thead>
+            <tr>
+              <th>시간</th>
+              <th>유형</th>
+              <th>수량</th>
+              <th>가격</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="pager">
+          <button class="btn" id="prevPage">이전</button>
+          <span id="pageNo">1</span>
+          <button class="btn" id="nextPage">다음</button>
+        </div>
+      </section>
+
+      <!-- =================== 매매기법 =================== -->
+      <section class="card">
+        <h3>매매기법</h3>
+        <form id="strategyForm" class="grid2">
+          <div>
+            <label>타임프레임 - 추천 1m</label>
+            <select name="timeframe">
+              <option value="1m">1m</option>
+              <option value="3m">3m</option>
+              <option value="5m">5m</option>
+            </select>
+          </div>
+          <div>
+            <label>Lookback(분) - 추천 1분</label>
+            <input name="lookbackHighMin" type="number" />
+          </div>
+          <div>
+            <label>Breakout % - 추천 0.0004</label>
+            <input name="breakoutPct" type="number" step="0.0001" />
+          </div>
+          <div>
+            <label>TakeProfit % - 추천 0.0015</label>
+            <input name="takeProfitPct" type="number" step="0.0001" />
+          </div>
+          <div>
+            <label>StopLoss % - 추천 0.0065</label>
+            <input name="stopLossPct" type="number" step="0.0001" />
+          </div>
+          <div>
+            <label>Taker Fee % - 추천 0.0004</label>
+            <input name="takerFeePct" type="number" step="0.0001" />
+          </div>
+          <div>
+            <label>1회 최대 매수 KRW</label>
+            <input name="maxPositionKrw" type="number" />
+          </div>
+          <div>
+            <label>심볼당 동시 포지션 - 1유지</label>
+            <input name="maxOpenPerSymbol" type="number" />
+          </div>
+
+          <!-- 체결 안전 가드 -->
+          <div>
+            <label>최대 스프레드 % - 추천 0.0007</label>
+            <input name="maxSpreadPct" type="number" step="0.0001" />
+          </div>
+          <div>
+            <label>최대 슬리피지 % - 추천 0.001</label>
+            <input name="maxEstSlippagePct" type="number" step="0.0001" />
+          </div>
+          <div>
+            <label>최소 호가 깊이(배) - 추천 3배</label>
+            <input name="minObAskDepthKrwFactor" type="number" step="0.1" />
+          </div>
+
+          <div class="full">
+            <button class="btn primary" type="submit">저장</button>
+          </div>
+          <div class="full">
+            <div id="strategyStats" class="strategy-stats"></div>
+          </div>
+        </form>
+
+        <div class="symbols">
+          <h4>
+            거래할 종목 (시총 TOP10) - 비트코인, 이더리움, 리플 솔라나만 이용
+          </h4>
+          <div class="tags" id="symbolTags"></div>
+          <button id="saveSymbols" class="btn">종목 저장</button>
+        </div>
+      </section>
+
+      <form method="post" action="/auth/logout" class="logout">
+        <button class="btn">로그아웃</button>
+      </form>
+    </main>
+
+    <!-- ✅ 레거시 스크립트 무력화 플래그 (footer 포함 전에 선언) -->
+    <script>
+      window.__SKIP_LEGACY_INDEX__ = true;
+    </script>
+
+    <%- include('partials/footer') %>
+
+    <!-- ============================ 페이지 스크립트(최적화) ============================ -->
+    <script>
+      // 중복 로딩 방지 가드
+      if (window.__INDEX_INIT__) {
+        /* 이미 초기화 */
+      } else {
+        window.__INDEX_INIT__ = true;
+
+        /* ------------------ 공통 유틸 ------------------ */
+        const pct = (x) => (Number(x) * 100).toFixed(2) + "%";
+        const pct1 = (x) => (Number(x) * 100).toFixed(1) + "%";
+        const bp = (x) => `${(Number(x) * 10000).toFixed(1)} bp`;
+        const krw = (x) => {
+          try {
+            return Number(Math.round(x)).toLocaleString("ko-KR") + "원";
+          } catch {
+            return x;
+          }
+        };
+        async function jget(url) {
+          const r = await fetch(url);
+          return r.json();
+        }
+        async function jpost(url, data) {
+          const r = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data || {}),
+          });
+          return r.json();
+        }
+
+        /* ------------------ 상단 상태/키/제어 ------------------ */
+        async function initRunStatus() {
+          const r = await jget("/api/status");
+          document.getElementById("runStatus").innerText = r.running
+            ? "Running"
+            : "Stopped";
+        }
+        async function initKeys() {
+          const r = await jget("/api/keys");
+          const k = document.getElementById("apiKey");
+          const s = document.getElementById("apiSecret");
+          if (r.apiKey) k.value = r.apiKey;
+          if (r.apiSecret) s.value = r.apiSecret;
+          document.getElementById("btnSaveKeys").onclick = async () => {
+            if (!k.value || !s.value) {
+              return window._modal?.show(
+                "키 입력 필요",
+                "API Key/Secret을 입력해주세요."
+              );
+            }
+            const res = await jpost("/api/keys", {
+              apiKey: k.value,
+              apiSecret: s.value,
+            });
+            if (!res.ok)
+              return window._modal?.show(
+                "저장 실패",
+                res.error || "알 수 없는 오류"
+              );
+            window._modal?.show("저장 완료", "API 키 저장을 완료했습니다.");
+            k.value = "************";
+            s.value = "************";
+          };
+        }
+        async function initControls() {
+          document.getElementById("btnStart").onclick = async () => {
+            await jpost("/api/start");
+            initRunStatus();
+          };
+          document.getElementById("btnStop").onclick = async () => {
+            await jpost("/api/stop");
+            initRunStatus();
+          };
+        }
+
+        /* ------------------ 로그(성능 최적화) ------------------ */
+        const LOG_INITIAL_LOOKBACK_MS = 5 * 60 * 1000; // 최근 5분만
+        let logCursor = Date.now() - LOG_INITIAL_LOOKBACK_MS;
+        let logBuf = [];
+        let isPollingLogs = false;
+
+        function getLogMax() {
+          let v = Number(localStorage.getItem("logMaxLines") || "555"); // 기본 555
+          if (!isFinite(v)) v = 555;
+          return Math.max(100, Math.min(v, 1000));
+        }
+        function appendLogs(items) {
+          for (const it of items || []) {
+            const line = `${new Date(it.ts).toLocaleTimeString()} [${
+              it.level
+            }] ${it.msg}`;
+            logBuf.push(line);
+            if (it.ts > logCursor) logCursor = it.ts;
+          }
+          const cap = getLogMax();
+          if (logBuf.length > cap) logBuf = logBuf.slice(-cap); // 링버퍼처럼 유지
+          const el = document.getElementById("liveLogs");
+          el.textContent = logBuf.join("\n"); // ✨ DOM 업데이트 1회
+          el.scrollTop = el.scrollHeight;
+        }
+        async function pollLogs() {
+          if (isPollingLogs) return;
+          isPollingLogs = true;
+          try {
+            const r = await jget(
+              `/api/logs?since=${logCursor}&limit=${getLogMax()}`
+            );
+            if (r && Array.isArray(r.items) && r.items.length)
+              appendLogs(r.items);
+          } catch (e) {
+            /* 네트워크 오류 무시 */
+          } finally {
+            isPollingLogs = false;
+            setTimeout(pollLogs, 1500);
+          }
+        }
+
+        /* ------------------ 포맷터 ------------------ */
+        function fmtKRW(n) {
+          try {
+            return Number(n).toLocaleString("ko-KR", {
+              maximumFractionDigits: 0,
+            });
+          } catch {
+            return n;
+          }
+        }
+        function fmtNum(n) {
+          try {
+            return Number(n).toLocaleString("ko-KR", {
+              maximumFractionDigits: 8,
+            });
+          } catch {
+            return n;
+          }
+        }
+        function toNumKRW(v) {
+          if (v === null || v === undefined) return 0;
+          const s = String(v)
+            .replace(/[^\d.-]/g, "")
+            .trim();
+          const n = Number(s);
+          return Number.isFinite(n) ? n : 0;
+        }
+
+        /* ------------------ 요약/보유/내역 ------------------ */
+        async function refreshSummary() {
+          const r = await jget("/api/summary");
+          if (!r.ok) {
+            if (r.raw) console.warn("summary error", r.raw);
+            return;
+          }
+          document.getElementById("sumRoi").innerText =
+            (Number(r.total_roi || 0) * 100).toFixed(2) + "%";
+          document.getElementById("sumPnl").innerText = fmtKRW(r.total_pnl);
+          document.getElementById("sumBuy").innerText = fmtKRW(
+            r.total_buy_amount
+          );
+          document.getElementById("sumAvail").innerText = fmtKRW(
+            r.available_krw
+          );
+          document.getElementById("sumEval").innerText = fmtKRW(r.total_eval);
+          const totalEl = document.getElementById("sumOrderTotal");
+          if (totalEl)
+            totalEl.textContent = fmtKRW(
+              toNumKRW(r.available_krw) + toNumKRW(r.total_eval)
+            );
+        }
+        async function refreshHoldings() {
+          const r = await jget("/api/holdings");
+          const tb = document.querySelector("#holdingsTbl tbody");
+          tb.innerHTML = "";
+          if (!r.ok) {
+            if (r.raw) console.warn("holdings error", r.raw);
+            return;
+          }
+          (r.items || []).forEach((x) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${x.currency}</td>
+              <td>${fmtNum(x.total)}</td>
+              <td>${fmtNum(x.in_use)}</td>
+              <td>${fmtNum(x.available)}</td>
+              <td>${fmtKRW(x.price)}</td>
+              <td>${fmtKRW(x.eval_amount)}</td>`;
+            tb.appendChild(tr);
+          });
+        }
+        let page = 1;
+        async function refreshHistory() {
+          const sym = document.getElementById("histSymbol").value;
+          const r = await jget(`/api/orders?page=${page}&symbol=${sym}`);
+          const tb = document.querySelector("#historyTbl tbody");
+          tb.innerHTML = "";
+          if (!r.ok) {
+            if (r.raw) console.warn("orders error", r.raw);
+            return;
+          }
+          (r.items || []).forEach((x) => {
+            const t = new Date(
+              x.transaction_date || x.created_at || Date.now()
+            ).toLocaleString();
+            const type = x.type || x.side || "-";
+            const units = x.units || x.volume || x.amount || 0;
+            const price = x.price || 0;
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>${t}</td><td>${type}</td><td>${units}</td><td>${fmtKRW(
+              price
+            )}</td>`;
+            tb.appendChild(tr);
+          });
+          document.getElementById("pageNo").innerText = String(page);
+        }
+        async function initPager() {
+          document.getElementById("prevPage").onclick = () => {
+            if (page > 1) {
+              page--;
+              refreshHistory();
+            }
+          };
+          document.getElementById("nextPage").onclick = () => {
+            page++;
+            refreshHistory();
+          };
+          document.getElementById("histSymbol").onchange = () => {
+            page = 1;
+            refreshHistory();
+          };
+        }
+
+        /* ------------------ 종목 ------------------ */
+        const DEFAULT_SYMBOLS = [
+          "BTC_KRW",
+          "ETH_KRW",
+          "XRP_KRW",
+          "SOL_KRW",
+          "USDT_KRW",
+          "ADA_KRW",
+          "DOGE_KRW",
+          "TRX_KRW",
+          "BCH_KRW",
+          "DOT_KRW",
+        ];
+        async function initSymbols() {
+          const holder = document.getElementById("symbolTags");
+          const r = await jget("/api/symbols");
+          holder.innerHTML = "";
+          DEFAULT_SYMBOLS.forEach((s) => {
+            const checked = (r.symbols || []).includes(s) ? "checked" : "";
+            holder.insertAdjacentHTML(
+              "beforeend",
+              `<label class="tag"><input type="checkbox" value="${s}" ${checked}/> ${s}</label>`
+            );
+          });
+          document.getElementById("saveSymbols").onclick = async () => {
+            const sels = [
+              ...holder.querySelectorAll("input[type=checkbox]:checked"),
+            ].map((x) => x.value);
+            const res = await jpost("/api/symbols", { symbols: sels });
+            if (!res.ok)
+              return window._modal?.show("오류", res.error || "종목 저장 실패");
+            window._modal?.show("완료", "종목 저장이 완료되었습니다.");
+          };
+        }
+
+        /* ------------------ 매매기법: 저장/로드 + 빠른 계산 ------------------ */
+        function readStrategyForm() {
+          const f = document.getElementById("strategyForm");
+          const data = {};
+          f.querySelectorAll("[name]").forEach((el) => {
+            const k = el.getAttribute("name");
+            const v = el.value;
+            const num = Number(v);
+            data[k] = Number.isFinite(num) ? num : v;
+          });
+          return data;
+        }
+        function calcGuardStats(p) {
+          const spread = Number(p.maxSpreadPct) || 0;
+          const slip = Number(p.maxEstSlippagePct) || 0;
+          const depth = Number(p.minObAskDepthKrwFactor) || 0;
+          const amt = Math.max(0, Number(p.maxPositionKrw) || 0);
+          const needDepthKRW = amt * depth;
+          return { spread, slip, depth, amt, needDepthKRW };
+        }
+        function calcStrategyStats(p) {
+          const b = Number(p.breakoutPct) || 0;
+          const tp = Number(p.takeProfitPct) || 0;
+          const sl = Number(p.stopLossPct) || 0;
+          const f = Number(p.takerFeePct) || 0;
+          const amt = Math.max(0, Number(p.maxPositionKrw) || 0);
+
+          const buyThreshPrevHigh = b + 2 * f;
+          const tpFromEntry = tp + f; // entry × (1 + tp + fee)
+          const slFromEntry = -sl; // entry × (1 − sl) (SL 수수료 미포함)
+
+          const netTP = tp - 2 * f;
+          const netSL = sl + 2 * f;
+          const pnlTP = amt * netTP;
+          const pnlSL = amt * netSL;
+          const wr = netTP + netSL > 0 ? netSL / (netTP + netSL) : null;
+
+          return {
+            buyThreshPrevHigh,
+            tpFromEntry,
+            slFromEntry,
+            netTP,
+            netSL,
+            pnlTP,
+            pnlSL,
+            wr,
+          };
+        }
+
+        function renderStrategyStats() {
+          const p = readStrategyForm();
+          const s = calcStrategyStats(p);
+          const g = calcGuardStats(p);
+          const el = document.getElementById("strategyStats");
+          if (!el) return;
+
+          // 참고 가이드 기준 체크
+          const spreadOk = g.spread <= 0.001; // 0.10%
+          const slipOk = g.slip <= 0.0015; // 0.15%
+          const depthOk = g.depth >= 2;
+          const ok = (c) => (c ? "✅" : "⚠️");
+
+          el.innerHTML = `
+            <h4 style="margin:0 0 8px;">설정값 기반 빠른 계산 (대략)</h4>
+            <ul class="bullets">
+              <li>매수 문턱 <b>(이전 고점 대비)</b>: <b>${pct(
+                s.buyThreshPrevHigh
+              )}</b>
+                <span class="muted">(breakout + 2×fee)</span></li>
+              <li>TP <b>(진입가 대비 · 실제 트리거)</b>: <b>${pct(
+                s.tpFromEntry
+              )}</b>
+                <span class="muted">entry × (1 + TP + fee)</span></li>
+              <li>SL <b>(진입가 대비 · 실제 트리거)</b>: <b>${pct(
+                s.slFromEntry
+              )}</b>
+                <span class="muted">entry × (1 − SL) · SL 수수료 미포함</span></li>
+              <li>TP 손익/건 <b>(수수료 반영·대략)</b>: <b>${pct(s.netTP)}</b>
+                → 약 <b>${krw(
+                  s.pnlTP
+                )}</b> <span class="muted">(TP − 2×fee)</span></li>
+              <li>SL 손손실/건 <b>(수수료 반영·대략)</b>: <b>${pct(s.netSL)}</b>
+                → 약 <b>${krw(
+                  s.pnlSL
+                )}</b> <span class="muted">(SL + 2×fee)</span></li>
+              <li>손익분기 승률: <b>${s.wr == null ? "-" : pct1(s.wr)}</b></li>
+            </ul>
+
+            <div class="muted" style="margin-top:6px;">
+              체결 안전 가드(현재값) ·
+              스프레드 ≤ <b>${pct(g.spread)}</b> <span class="muted">(${bp(
+            g.spread
+          )})</span> ${ok(spreadOk)} ·
+              슬리피지 ≤ <b>${pct(g.slip)}</b>   <span class="muted">(${bp(
+            g.slip
+          )})</span>   ${ok(slipOk)} ·
+              최소 깊이 ≥ <b>${g.depth}×</b> 주문금액 ${ok(depthOk)}
+            </div>
+
+            <div class="note" style="margin-top:8px; line-height:1.5;">
+              <b>무엇을 의미하나요?</b>
+              <ol style="margin:6px 0 0 18px;">
+                <li><b>최대 스프레드 %</b>:
+                  호가창의 매도1(ask)–매수1(bid) 간격/중간가가 이 수치를 넘으면 <u>주문을 차단</u>.
+                  현재: <b>${pct(g.spread)} (${bp(g.spread)})</b>.
+                </li>
+                <li><b>최대 슬리피지 %</b>:
+                  예상 체결가가 지정가 대비 이 수치보다 불리하면 <u>주문을 차단</u>.
+                  현재: <b>${pct(g.slip)} (${bp(g.slip)})</b>.
+                </li>
+                <li><b>최소 호가 깊이(배)</b>:
+                  매수=매도호가 누적금액, 매도=매수호가 누적금액이 <b>주문금액의 ${
+                    g.depth
+                  }×</b> 이상이어야 체결 시도.
+                  예시(1회 최대 매수 <b>${krw(
+                    g.amt
+                  )}</b>): 최소 필요 호가금액 ≈ <b>${krw(g.needDepthKRW)}</b>.
+                </li>
+              </ol>
+              <div class="muted" style="margin-top:4px;">
+                권장 가이드: 스프레드 ≤ <b>0.10%</b>, 슬리피지 ≤ <b>0.15%</b>, 깊이 ≥ <b>2×</b>.
+              </div>
+              <div class="muted" style="margin-top:4px;">
+                ※ ‘대략’ 수치는 슬리피지·부분체결 등은 반영하지 않은 근사치입니다.
+                Breakout은 <b>매수 문턱</b>에만 사용되며, <b>오픈 포지션의 TP/SL은 변경되지 않습니다.</b>
+              </div>
+            </div>`;
+        }
+
+        // 설명 렌더 스로틀링(입력 시 과도한 reflow 방지)
+        let statsRaf = 0;
+        function scheduleRenderStrategyStats() {
+          if (statsRaf) return;
+          statsRaf = requestAnimationFrame(() => {
+            statsRaf = 0;
+            renderStrategyStats();
+          });
+        }
+        function bindStrategyCalc() {
+          const f = document.getElementById("strategyForm");
+          if (!f) return;
+          f.querySelectorAll("input,select").forEach((el) => {
+            el.addEventListener("input", scheduleRenderStrategyStats);
+            el.addEventListener("change", renderStrategyStats);
+          });
+          renderStrategyStats(); // 초기 1회
+        }
+
+        // 저장/로드
+        async function initStrategy() {
+          const r = await jget("/api/strategy");
+          const f = document.getElementById("strategyForm");
+          if (r && r.params) {
+            f.querySelectorAll("[name]").forEach((el) => {
+              const k = el.getAttribute("name");
+              if (!(k in r.params)) return;
+              const v = r.params[k];
+              el.value =
+                typeof v === "number" && !Number.isNaN(v) ? String(v) : v ?? "";
+            });
+          }
+          bindStrategyCalc();
+
+          f.onsubmit = async (e) => {
+            e.preventDefault();
+            const payload = readStrategyForm(); // 모든 필드를 통으로 전송
+            const res = await jpost("/api/strategy", payload);
+            if (res.ok)
+              window._modal?.show("저장", "매매기법이 저장되었습니다.");
+            else window._modal?.show("오류", res.error || "저장 실패");
+          };
+        }
+
+        /* ------------------ 시작: 로딩 시퀀스 최적화 ------------------ */
+        window.addEventListener("DOMContentLoaded", () => {
+          // 1) 가벼운 UI 먼저
+          initRunStatus();
+          initKeys();
+          initControls();
+
+          // 2) 첫 페인트 보장 후 데이터
+          requestAnimationFrame(() => {
+            refreshSummary();
+            initSymbols();
+            initStrategy();
+
+            // 로그는 페인트 이후에 시작
+            if ("requestIdleCallback" in window)
+              requestIdleCallback(pollLogs, { timeout: 800 });
+            else setTimeout(pollLogs, 400);
+          });
+
+          // 3) 덜 급한 것들
+          setTimeout(() => {
+            refreshHoldings();
+            initPager();
+            refreshHistory();
+          }, 250);
+
+          // 주기 갱신
+          setInterval(refreshSummary, 12000);
+          setInterval(refreshHoldings, 20000);
+        });
+      }
+    </script>
+  </body>
+</html>
